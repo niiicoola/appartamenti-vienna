@@ -152,6 +152,23 @@ table.cost tr.cheapest td { background: var(--pro-soft); }
 table.cost tr.cheapest td:first-child { background: var(--pro-soft); }
 table.cost td.missing { color: var(--muted); }
 .cheap-tag { font-size: 0.7rem; font-weight: 700; color: var(--pro); text-transform: uppercase; letter-spacing: 0.06em; margin-left: 6px; }
+/* Caratteristiche */
+table.feat { border-collapse: collapse; font-size: 0.9rem; min-width: 100%; }
+table.feat th, table.feat td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+table.feat thead th { font-family: var(--f-display); font-size: 0.85rem; border-bottom: 2px solid var(--line); min-width: 150px; max-width: 200px; }
+table.feat th:first-child, table.feat td:first-child { position: sticky; left: 0; background: var(--surface); min-width: 170px; font-weight: 500; z-index: 1; }
+table.feat tr.sect td { background: var(--bg); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; padding-top: 12px; }
+table.feat tr.sect td:first-child { background: var(--bg); }
+.mark { display: inline-flex; align-items: center; justify-content: center; width: 1.6em; height: 1.6em; border-radius: 50%; font-weight: 700; font-size: 0.85rem; margin-right: 6px; flex: none; }
+.mark.yes { background: var(--pro-soft); color: var(--pro); }
+.mark.no { background: var(--con-soft); color: var(--con); }
+.mark.unk { background: var(--bg); color: var(--muted); }
+.fcell { display: flex; align-items: flex-start; gap: 2px; }
+.fnote { color: var(--muted); font-size: 0.82rem; line-height: 1.35; padding-top: 2px; }
+.ftext { font-family: var(--f-mono); font-size: 0.85rem; }
+.fedit { display: flex; flex-direction: column; gap: 4px; }
+.fedit select, .fedit input { font: inherit; font-size: 0.85rem; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; width: 100%; }
+.feat-legend { font-size: 0.85rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
 .local-banner { background: var(--gold-soft); color: var(--fg); border-radius: 10px; padding: 10px 14px; font-size: 0.9rem; }
 </style>
 </head>
@@ -210,6 +227,24 @@ table.cost td.missing { color: var(--muted); }
     </div>
   </section>
 
+  <section class="costs" aria-labelledby="featTitle">
+    <div class="costs-head">
+      <div>
+        <h2 id="featTitle">Cosa hanno e cosa no</h2>
+        <p class="lede" style="margin-top:4px">Dati oggettivi presi da annunci e contratti. "?" vuol dire che l'informazione manca: da chiedere alla visita.</p>
+      </div>
+      <button class="btn" id="featEditBtn" type="button">Modifica tabella</button>
+    </div>
+    <div class="feat-legend">
+      <span><span class="mark yes">✓</span>sì</span>
+      <span><span class="mark no">✗</span>no</span>
+      <span><span class="mark unk">?</span>non si sa</span>
+    </div>
+    <div class="table-scroll">
+      <table class="feat" id="featTable"></table>
+    </div>
+  </section>
+
   <section class="cards" id="cards" aria-label="Appartamenti"></section>
 </div>
 
@@ -249,6 +284,7 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
     var a = Object.assign(blank(), d || {});
     a.pros = Array.isArray(a.pros) ? a.pros.map(function (p) { return { id: p.id || iid(), text: String(p.text || ""), weight: Number(p.weight) || 1 }; }) : [];
     a.cons = Array.isArray(a.cons) ? a.cons.map(function (p) { return { id: p.id || iid(), text: String(p.text || ""), weight: Number(p.weight) || 1 }; }) : [];
+    a.features = a.features && typeof a.features === "object" && !Array.isArray(a.features) ? a.features : {};
     return a;
   }
   function ordered() {
@@ -369,7 +405,120 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
     });
     renderRanking();
     renderCosts();
+    renderFeatures();
   }
+
+  /* ---------- caratteristiche ---------- */
+  var FEATURES = [
+    { s: "Spazi" },
+    { k: "balcony", l: "Balcone / loggia", t: "bool" },
+    { k: "floor", l: "Piano", t: "text" },
+    { k: "lift", l: "Ascensore", t: "bool" },
+    { k: "cellar", l: "Cantina", t: "bool" },
+    { k: "bikes", l: "Deposito bici", t: "bool" },
+    { k: "orientation", l: "Esposizione", t: "text" },
+    { s: "Arredamento e dotazioni" },
+    { k: "furnished", l: "Arredato", t: "bool" },
+    { k: "kitchen", l: "Cucina attrezzata", t: "bool" },
+    { k: "dishwasher", l: "Lavastoviglie", t: "bool" },
+    { k: "washer", l: "Attacco lavatrice in casa", t: "bool" },
+    { k: "bathtub", l: "Vasca da bagno", t: "bool" },
+    { k: "shower", l: "Doccia", t: "bool" },
+    { k: "sepwc", l: "WC separato", t: "bool" },
+    { s: "Riscaldamento ed energia" },
+    { k: "district_heat", l: "Teleriscaldamento", t: "bool" },
+    { k: "floor_heat", l: "Riscaldamento a pavimento", t: "bool" },
+    { k: "heat_incl", l: "Riscaldamento incluso nell'affitto", t: "bool" },
+    { k: "energy", l: "Classe energetica (HWB)", t: "text" },
+    { k: "built", l: "Anno di costruzione", t: "text" },
+    { s: "Contratto" },
+    { k: "unlimited", l: "Tempo indeterminato", t: "bool" },
+    { k: "available", l: "Disponibile da", t: "text" },
+    { k: "commission", l: "Provvigione per l'inquilino", t: "bool" },
+    { k: "contract_fee", l: "Spese contratto una tantum", t: "text" },
+    { k: "requirements", l: "Requisiti per l'inquilino", t: "text" },
+    { s: "Zona" },
+    { k: "transit", l: "U-Bahn / mezzi", t: "text" },
+    { k: "quiet", l: "Zona tranquilla", t: "bool" },
+    { k: "green", l: "Vista o accesso al verde", t: "bool" }
+  ];
+  var featEdit = false;
+  function feat(a, k) { var f = a.features && a.features[k]; return f && typeof f === "object" ? f : { v: "", n: "" }; }
+  function setFeat(id, k, patch) {
+    var a = state[id]; if (!a) return;
+    if (!a.features || typeof a.features !== "object") a.features = {};
+    a.features[k] = Object.assign({ v: "", n: "" }, a.features[k] || {}, patch);
+    scheduleSave(id);
+  }
+  function renderFeatures() {
+    var table = $("#featTable");
+    if (featEdit && table.contains(document.activeElement)) return;
+    table.textContent = "";
+    var apts = ordered();
+    if (!apts.length) {
+      var tr0 = document.createElement("tr"); var td0 = document.createElement("td");
+      td0.className = "empty-hint"; td0.textContent = "Aggiungi un appartamento per confrontarne le caratteristiche.";
+      tr0.appendChild(td0); table.appendChild(tr0); return;
+    }
+    var thead = document.createElement("thead"), hr = document.createElement("tr");
+    var th0 = document.createElement("th"); th0.textContent = "Caratteristica"; hr.appendChild(th0);
+    apts.forEach(function (x) { var th = document.createElement("th"); th.textContent = x.a.name || "Senza nome"; hr.appendChild(th); });
+    thead.appendChild(hr); table.appendChild(thead);
+    var tb = document.createElement("tbody");
+    FEATURES.forEach(function (f) {
+      var tr = document.createElement("tr");
+      if (f.s) {
+        tr.className = "sect";
+        var tds = document.createElement("td"); tds.textContent = f.s; tr.appendChild(tds);
+        var rest = document.createElement("td"); rest.colSpan = apts.length; tr.appendChild(rest);
+        tb.appendChild(tr); return;
+      }
+      var tdl = document.createElement("td"); tdl.textContent = f.l; tr.appendChild(tdl);
+      apts.forEach(function (x) {
+        var td = document.createElement("td"); var val = feat(x.a, f.k);
+        if (featEdit) {
+          var box = document.createElement("div"); box.className = "fedit";
+          if (f.t === "bool") {
+            var sel = document.createElement("select"); sel.id = "f-" + x.id + "-" + f.k; sel.setAttribute("aria-label", f.l);
+            [["", "? non si sa"], ["yes", "✓ sì"], ["no", "✗ no"]].forEach(function (o) {
+              var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; sel.appendChild(op);
+            });
+            sel.value = val.v || "";
+            sel.addEventListener("change", function () { setFeat(x.id, f.k, { v: sel.value }); });
+            box.appendChild(sel);
+          }
+          var inp = document.createElement("input"); inp.type = "text"; inp.id = "f-" + x.id + "-" + f.k + "-n";
+          inp.placeholder = f.t === "bool" ? "dettaglio (facoltativo)" : "valore";
+          inp.setAttribute("aria-label", f.l + " – dettaglio");
+          inp.value = val.n || "";
+          inp.addEventListener("input", function () { setFeat(x.id, f.k, { n: inp.value }); });
+          box.appendChild(inp); td.appendChild(box);
+        } else if (f.t === "bool") {
+          var cell = document.createElement("div"); cell.className = "fcell";
+          var m = document.createElement("span");
+          m.className = "mark " + (val.v === "yes" ? "yes" : val.v === "no" ? "no" : "unk");
+          m.textContent = val.v === "yes" ? "✓" : val.v === "no" ? "✗" : "?";
+          m.setAttribute("aria-label", val.v === "yes" ? "sì" : val.v === "no" ? "no" : "non si sa");
+          cell.appendChild(m);
+          if (val.n) { var nt = document.createElement("span"); nt.className = "fnote"; nt.textContent = val.n; cell.appendChild(nt); }
+          td.appendChild(cell);
+        } else {
+          if (val.n) { td.className = "ftext"; td.textContent = val.n; }
+          else { var u = document.createElement("span"); u.className = "mark unk"; u.textContent = "?"; td.appendChild(u); }
+        }
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    table.appendChild(tb);
+  }
+  $("#featEditBtn").addEventListener("click", function () {
+    featEdit = !featEdit;
+    this.textContent = featEdit ? "Fine modifica" : "Modifica tabella";
+    this.classList.toggle("btn-primary", featEdit);
+    if (document.activeElement && $("#featTable").contains(document.activeElement)) document.activeElement.blur();
+    renderFeatures();
+  });
 
   /* ---------- costi ---------- */
   var YEARS_KEY = "confronto-appartamenti-anni";
