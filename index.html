@@ -133,6 +133,25 @@ header.top { display: flex; flex-wrap: wrap; justify-content: space-between; ali
 .legend { font-size: 0.85rem; color: var(--muted); }
 .legend b { font-family: var(--f-mono); color: var(--fg); }
 @media (prefers-reduced-motion: no-preference) { .bar span { transition: width .25s ease, left .25s ease; } }
+/* Costi */
+.costs { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.costs-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.years-ctl { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--muted); }
+.years-ctl input { width: 4.5em; font: inherit; font-family: var(--f-mono); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; text-align: right; }
+.table-scroll { overflow-x: auto; }
+table.cost { width: 100%; border-collapse: collapse; font-size: 0.9rem; min-width: 760px; }
+table.cost th, table.cost td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.cost th:first-child, table.cost td:first-child { text-align: left; position: sticky; left: 0; background: var(--surface); }
+table.cost td:first-child { max-width: 220px; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+table.cost thead th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); font-weight: 600; }
+table.cost thead tr.group th { color: var(--fg); font-family: var(--f-display); font-size: 0.85rem; text-transform: none; letter-spacing: 0; border-bottom: 2px solid var(--line); text-align: center; }
+table.cost td.num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+table.cost td.tot { font-weight: 600; }
+table.cost .grp-start { border-left: 1px solid var(--line); }
+table.cost tr.cheapest td { background: var(--pro-soft); }
+table.cost tr.cheapest td:first-child { background: var(--pro-soft); }
+table.cost td.missing { color: var(--muted); }
+.cheap-tag { font-size: 0.7rem; font-weight: 700; color: var(--pro); text-transform: uppercase; letter-spacing: 0.06em; margin-left: 6px; }
 .local-banner { background: var(--gold-soft); color: var(--fg); border-radius: 10px; padding: 10px 14px; font-size: 0.9rem; }
 </style>
 </head>
@@ -156,6 +175,37 @@ header.top { display: flex; flex-wrap: wrap; justify-content: space-between; ali
   <section class="ranking" id="ranking" aria-labelledby="rankTitle">
     <h2 id="rankTitle">Classifica</h2>
     <div id="rankBody"><p class="empty-hint">La classifica appare qui appena aggiungi un appartamento.</p></div>
+  </section>
+
+  <section class="costs" aria-labelledby="costTitle">
+    <div class="costs-head">
+      <div>
+        <h2 id="costTitle">Quanto costa davvero</h2>
+        <p class="lede" style="margin-top:4px">Affitto e spese separati e poi sommati, al mese e sul periodo. Dal più economico al più caro.</p>
+      </div>
+      <label class="years-ctl" for="yearsX">Confronta anche su
+        <input id="yearsX" type="number" min="1" max="50" step="1" value="3" inputmode="numeric"> anni
+      </label>
+    </div>
+    <div class="table-scroll">
+      <table class="cost">
+        <thead>
+          <tr class="group">
+            <th></th>
+            <th colspan="3" class="grp-start">Al mese</th>
+            <th colspan="3" class="grp-start">In 4 anni</th>
+            <th colspan="3" class="grp-start" id="yearsXHead">In 3 anni</th>
+          </tr>
+          <tr>
+            <th>Appartamento</th>
+            <th class="grp-start">Affitto</th><th>Spese</th><th>Totale</th>
+            <th class="grp-start">Affitto</th><th>Spese</th><th>Totale</th>
+            <th class="grp-start">Affitto</th><th>Spese</th><th>Totale</th>
+          </tr>
+        </thead>
+        <tbody id="costBody"></tbody>
+      </table>
+    </div>
   </section>
 
   <section class="cards" id="cards" aria-label="Appartamenti"></section>
@@ -315,7 +365,66 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
       lk.hidden = !u; if (u) lk.href = u;
     });
     renderRanking();
+    renderCosts();
   }
+
+  /* ---------- costi ---------- */
+  var YEARS_KEY = "confronto-appartamenti-anni";
+  var eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+  /* Accetta "1150", "1.150", "1150,50", "1.150,50" e "1150.50" */
+  function toNum(v) {
+    var s = String(v || "").replace(/[€\s]/g, "");
+    if (s.indexOf(",") >= 0) s = s.replace(/\./g, "").replace(",", ".");
+    else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+    return parseFloat(s) || 0;
+  }
+  function yearsX() {
+    var n = parseInt($("#yearsX").value, 10);
+    return n >= 1 && n <= 50 ? n : 3;
+  }
+  function renderCosts() {
+    var X = yearsX();
+    $("#yearsXHead").textContent = "In " + X + (X === 1 ? " anno" : " anni");
+    var tb = $("#costBody"); tb.textContent = "";
+    var rows = ordered().map(function (x) {
+      var r = toNum(x.a.rent), s = toNum(x.a.costs);
+      return { id: x.id, name: x.a.name || "Senza nome", rent: r, costs: s, total: r + s };
+    });
+    var priced = rows.filter(function (r) { return r.rent > 0; }).sort(function (a, b) { return a.total - b.total; });
+    var unpriced = rows.filter(function (r) { return !(r.rent > 0); });
+    if (!rows.length) {
+      var tr0 = document.createElement("tr"); var td0 = document.createElement("td");
+      td0.colSpan = 10; td0.className = "missing"; td0.textContent = "Inserisci l'affitto di un appartamento per vedere i costi.";
+      tr0.appendChild(td0); tb.appendChild(tr0); return;
+    }
+    var cheapest = priced.length > 1 ? priced[0].total : null;
+    priced.concat(unpriced).forEach(function (r) {
+      var tr = document.createElement("tr");
+      if (cheapest !== null && r.rent > 0 && r.total === cheapest) tr.className = "cheapest";
+      var tdN = document.createElement("td"); tdN.textContent = r.name; tdN.title = r.name;
+      if (tr.className) { var tag = document.createElement("span"); tag.className = "cheap-tag"; tag.textContent = "più economico"; tdN.appendChild(tag); }
+      tr.appendChild(tdN);
+      [1 / 12, 4, X].forEach(function (yrs) {
+        var months = yrs * 12;
+        [r.rent, r.costs, r.total].forEach(function (v, i) {
+          var td = document.createElement("td");
+          td.className = "num" + (i === 0 ? " grp-start" : "") + (i === 2 ? " tot" : "");
+          if (!(r.rent > 0)) { td.className += " missing"; td.textContent = "—"; }
+          else td.textContent = eur.format(v * months);
+          tr.appendChild(td);
+        });
+      });
+      tb.appendChild(tr);
+    });
+  }
+  (function initYears() {
+    var inp = $("#yearsX");
+    try { var saved = localStorage.getItem(YEARS_KEY); if (saved) inp.value = saved; } catch (e) {}
+    inp.addEventListener("input", function () {
+      renderCosts();
+      try { localStorage.setItem(YEARS_KEY, String(yearsX())); } catch (e) {}
+    });
+  })();
 
   /* ---------- cards ---------- */
   function field(labelText, id, value, opts) {
