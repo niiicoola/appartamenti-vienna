@@ -356,10 +356,9 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
       $(".badge-win", card).hidden = !isWin;
       var d = $(".derived:not(.total-cost)", $(".facts", card));
       var tc = $(".total-cost", card);
-      var num = function (v) { return parseFloat(String(v || "").replace(",", ".")) || 0; };
-      var rent = num(x.a.rent), costs = num(x.a.costs), size = num(x.a.size);
+      var rent = toNum(x.a.rent), costs = toNum(x.a.costs), size = toNum(x.a.size);
       var total = rent + costs;
-      tc.textContent = total > 0 ? "Totale " + total.toFixed(0) + " €/mese" : "";
+      tc.textContent = total > 0 ? "Totale " + eur.format(total) + "/mese" : "";
       d.textContent = total > 0 && size > 0 ? "≈ " + (total / size).toFixed(2).replace(".", ",") + " €/m² (con spese)" : "";
       var lk = $(".open-link", card); var u = safeUrl(x.a.url);
       lk.hidden = !u; if (u) lk.href = u;
@@ -370,7 +369,7 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
 
   /* ---------- costi ---------- */
   var YEARS_KEY = "confronto-appartamenti-anni";
-  var eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+  var eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" });
   /* Accetta "1150", "1.150", "1150,50", "1.150,50" e "1150.50" */
   function toNum(v) {
     var s = String(v || "").replace(/[€\s]/g, "");
