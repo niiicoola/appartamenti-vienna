@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Confronto Appartamenti Vienna</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: classifica in alto (riepilogo), poi una scheda per appartamento con pro e contro affiancati */
+:root {
+  --bg: #f3f6f6;
+  --surface: #ffffff;
+  --fg: #142424;
+  --muted: #5b6e6e;
+  --line: #d5e0df;
+  --accent: #0d6b66;
+  --accent-soft: #dcefed;
+  --pro: #1f7a3f;
+  --pro-soft: #e3f3e8;
+  --con: #b4322c;
+  --con-soft: #fbe6e4;
+  --gold: #a66a00;
+  --gold-soft: #fff1d1;
+  --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Inter", system-ui, -apple-system, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1717; --surface: #172222; --fg: #e4eeed; --muted: #93a7a6; --line: #2b3b3a;
+    --accent: #4fc2b8; --accent-soft: #173936; --pro: #5fcf86; --pro-soft: #163222;
+    --con: #f07a72; --con-soft: #3a1c1a; --gold: #f0b74a; --gold-soft: #3a2c10; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1717; --surface: #172222; --fg: #e4eeed; --muted: #93a7a6; --line: #2b3b3a;
+  --accent: #4fc2b8; --accent-soft: #173936; --pro: #5fcf86; --pro-soft: #163222;
+  --con: #f07a72; --con-soft: #3a1c1a; --gold: #f0b74a; --gold-soft: #3a2c10; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { color-scheme: light; }
+body {
+  margin: 0;
+  background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 64px;
+}
+.wrap { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(1.7rem, 4vw, 2.4rem); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.25rem; font-weight: 700; }
+.lede { color: var(--muted); margin: 6px 0 0; max-width: 62ch; }
+.eyebrow { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); font-weight: 600; }
+.num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+button { font: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.btn { border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 8px; padding: 8px 14px; font-weight: 500; }
+.btn:hover { border-color: var(--accent); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600; }
+.btn-primary:hover { filter: brightness(1.08); }
+.btn-ghost { border: none; background: none; color: var(--muted); padding: 4px 8px; border-radius: 6px; }
+.btn-ghost:hover { color: var(--fg); background: var(--accent-soft); }
+.btn-danger { background: var(--con); border-color: var(--con); color: var(--surface); }
+
+header.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; }
+.status { font-size: 0.8rem; color: var(--muted); min-height: 1.2em; }
+
+/* Classifica */
+.ranking { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 16px; border-radius: 10px; background: var(--gold-soft); }
+.verdict .crown { font-family: var(--f-display); font-weight: 700; color: var(--gold); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; }
+.verdict .who { font-family: var(--f-display); font-size: 1.35rem; font-weight: 700; }
+.verdict .pts { margin-left: auto; font-size: 1.3rem; color: var(--gold); }
+.rank-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.rank-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(80px, 2fr) 56px; align-items: center; gap: 12px; }
+.rank-row .pos { color: var(--muted); font-size: 0.85rem; }
+.rank-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.rank-row .nm a { color: inherit; text-decoration: none; }
+.rank-row .nm a:hover { text-decoration: underline; }
+.bar { position: relative; height: 10px; background: var(--bg); border-radius: 5px; overflow: hidden; }
+.bar span { position: absolute; top: 0; bottom: 0; border-radius: 5px; }
+.bar .zero { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--muted); }
+.rank-row .sc { text-align: right; font-weight: 600; }
+.pos-score { color: var(--pro); } .neg-score { color: var(--con); }
+.tie-note { font-size: 0.85rem; color: var(--muted); }
+
+/* Schede */
+.cards { display: flex; flex-direction: column; gap: 18px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.card.winner { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+.card-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.card-head .title-in { flex: 1 1 260px; min-width: 0; font-family: var(--f-display); font-size: 1.3rem; font-weight: 700; border: 1px solid transparent; background: transparent; color: var(--fg); padding: 4px 8px; margin-left: -8px; border-radius: 6px; }
+.card-head .title-in:hover { border-color: var(--line); }
+.score-chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; white-space: nowrap; }
+.score-chip.neg { background: var(--con-soft); color: var(--con); }
+.score-chip .big { font-family: var(--f-mono); font-size: 1.15rem; }
+.badge-win { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; color: var(--gold); background: var(--gold-soft); padding: 4px 8px; border-radius: 6px; align-self: center; }
+
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); font-weight: 600; }
+.field input, .field textarea, .field select { width: 100%; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.field textarea { min-height: 72px; resize: vertical; }
+.field.wide { grid-column: 1 / -1; }
+.link-row { display: flex; gap: 8px; align-items: center; }
+.link-row input { flex: 1; min-width: 0; }
+.link-row a { color: var(--accent); font-weight: 600; white-space: nowrap; font-size: 0.9rem; }
+.derived { font-size: 0.82rem; color: var(--muted); }
+
+.pc { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 720px) { .pc { grid-template-columns: 1fr; } }
+.pc-col { border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pc-col.pro { background: var(--pro-soft); }
+.pc-col.con { background: var(--con-soft); }
+.pc-col h3 { font-size: 1rem; display: flex; justify-content: space-between; align-items: baseline; }
+.pc-col.pro h3 { color: var(--pro); } .pc-col.con h3 { color: var(--con); }
+.item { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; align-items: center; }
+.item input[type="text"] { font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 7px 9px; min-width: 0; width: 100%; }
+.item select { font: inherit; font-family: var(--f-mono); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 6px 4px; }
+.add-item { display: flex; gap: 6px; }
+.add-item input { flex: 1; min-width: 0; font: inherit; color: var(--fg); background: var(--surface); border: 1px dashed var(--line); border-radius: 7px; padding: 7px 9px; }
+.empty-hint { font-size: 0.85rem; color: var(--muted); }
+
+.card-foot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
+.confirm { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 0.9rem; }
+
+.empty-state { background: var(--surface); border: 1px dashed var(--line); border-radius: 14px; padding: 32px 20px; text-align: center; color: var(--muted); display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.legend { font-size: 0.85rem; color: var(--muted); }
+.legend b { font-family: var(--f-mono); color: var(--fg); }
+@media (prefers-reduced-motion: no-preference) { .bar span { transition: width .25s ease, left .25s ease; } }
+.local-banner { background: var(--gold-soft); color: var(--fg); border-radius: 10px; padding: 10px 14px; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="eyebrow">Wohnungssuche · Wien</div>
+      <h1>Confronto appartamenti</h1>
+      <p class="lede">Per ogni appartamento scrivi pro e contro e dai a ciascuno un peso da 1 (poco importante) a 5 (decisivo). Il voto è la somma dei pesi dei pro meno quella dei contro.</p>
+    </div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+      <button class="btn btn-primary" id="addApt" type="button">+ Aggiungi appartamento</button>
+      <div class="status" id="status" aria-live="polite">Caricamento…</div>
+    </div>
+  </header>
+
+  <div class="local-banner" id="localBanner" hidden>Database non configurato: i dati restano solo su questo browser.</div>
+
+  <section class="ranking" id="ranking" aria-labelledby="rankTitle">
+    <h2 id="rankTitle">Classifica</h2>
+    <div id="rankBody"><p class="empty-hint">La classifica appare qui appena aggiungi un appartamento.</p></div>
+  </section>
+
+  <section class="cards" id="cards" aria-label="Appartamenti"></section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+/* Configurazione Supabase: Project Settings → API.
+   La chiave "anon"/"publishable" è pubblica per natura: può stare qui. */
+var SUPABASE_URL = "";
+var SUPABASE_KEY = "";
+</script>
+<script>
+(function () {
+  "use strict";
+  var TABLE = "apartments";
+  var state = {};            // id -> apt object
+  var dirty = {};            // id -> true while a local edit is waiting to be saved
+  var timers = {};
+  var chains = {};
+  var confirming = null;
+  var db = null;
+  var useLocal = false;
+  var LS_KEY = "confronto-appartamenti-v1";
+
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var statusEl = $("#status");
+  function setStatus(t) { statusEl.textContent = t; }
+
+  function uid() { return "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function iid() { return Math.random().toString(36).slice(2, 9); }
+  function safeUrl(u) { u = (u || "").trim(); return /^https?:\/\//i.test(u) ? u : ""; }
+  function sum(list) { return (list || []).reduce(function (s, x) { return s + (Number(x.weight) || 0); }, 0); }
+  function score(a) { return sum(a.pros) - sum(a.cons); }
+  function blank() {
+    return { name: "Nuovo appartamento", url: "", district: "", rent: "", costs: "", size: "", notes: "", pros: [], cons: [], createdAt: Date.now() };
+  }
+  function norm(d) {
+    var a = Object.assign(blank(), d || {});
+    a.pros = Array.isArray(a.pros) ? a.pros.map(function (p) { return { id: p.id || iid(), text: String(p.text || ""), weight: Number(p.weight) || 1 }; }) : [];
+    a.cons = Array.isArray(a.cons) ? a.cons.map(function (p) { return { id: p.id || iid(), text: String(p.text || ""), weight: Number(p.weight) || 1 }; }) : [];
+    return a;
+  }
+  function ordered() {
+    return Object.keys(state).map(function (id) { return { id: id, a: state[id] }; })
+      .sort(function (x, y) { return (x.a.createdAt || 0) - (y.a.createdAt || 0); });
+  }
+  function ranked() {
+    return ordered().sort(function (x, y) { return score(y.a) - score(x.a); });
+  }
+  function winnerIds() {
+    var r = ranked(); if (!r.length) return [];
+    var top = score(r[0].a);
+    return r.filter(function (x) { return score(x.a) === top; }).map(function (x) { return x.id; });
+  }
+
+  /* ---------- persistence ---------- */
+  function lsSave() { try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {} }
+  function lsLoad() { try { var s = JSON.parse(localStorage.getItem(LS_KEY) || "{}"); Object.keys(s).forEach(function (k) { state[k] = norm(s[k]); }); } catch (e) {} }
+
+  function persist(id) {
+    if (useLocal) { lsSave(); delete dirty[id]; setStatus("Salvato su questo browser"); return Promise.resolve(); }
+    var data = state[id];
+    var body = data ? JSON.parse(JSON.stringify(data)) : null;
+    chains[id] = (chains[id] || Promise.resolve()).then(function () {
+      setStatus("Salvataggio…");
+      var q = body
+        ? db.from(TABLE).upsert({ id: id, data: body, updated_at: new Date().toISOString() })
+        : db.from(TABLE).delete().eq("id", id);
+      return q.then(function (res) { if (res.error) throw res.error; });
+    }).then(function () {
+      if (!timers[id]) delete dirty[id];
+      setStatus("Salvato");
+    }).catch(function () {
+      setStatus("Salvataggio non riuscito, controlla la connessione e riprova a modificare.");
+    });
+    return chains[id];
+  }
+  function scheduleSave(id, delay) {
+    dirty[id] = true;
+    clearTimeout(timers[id]);
+    timers[id] = setTimeout(function () { delete timers[id]; persist(id); }, delay == null ? 600 : delay);
+  }
+
+  /* ---------- ranking ---------- */
+  function renderRanking() {
+    var body = $("#rankBody");
+    body.textContent = "";
+    var r = ranked();
+    if (!r.length) {
+      var p = document.createElement("p"); p.className = "empty-hint";
+      p.textContent = "La classifica appare qui appena aggiungi un appartamento.";
+      body.appendChild(p); return;
+    }
+    var wins = winnerIds();
+    var top = r[0];
+    var v = document.createElement("div"); v.className = "verdict";
+    var c = document.createElement("span"); c.className = "crown"; c.textContent = wins.length > 1 ? "Pari merito" : "Vincitore";
+    var w = document.createElement("span"); w.className = "who";
+    w.textContent = wins.map(function (id) { return state[id].name || "Senza nome"; }).join(" · ");
+    var pts = document.createElement("span"); pts.className = "pts num";
+    var ts = score(top.a); pts.textContent = (ts > 0 ? "+" : "") + ts + " pt";
+    v.append(c, w, pts); body.appendChild(v);
+
+    var max = Math.max(1, Math.max.apply(null, r.map(function (x) { return Math.abs(score(x.a)); })));
+    var hasNeg = r.some(function (x) { return score(x.a) < 0; });
+    var zeroPct = hasNeg ? 50 : 0;
+    var ul = document.createElement("ol"); ul.className = "rank-list";
+    r.forEach(function (x, i) {
+      var s = score(x.a);
+      var li = document.createElement("li"); li.className = "rank-row";
+      var pos = document.createElement("span"); pos.className = "pos num"; pos.textContent = (i + 1) + ".";
+      var nm = document.createElement("span"); nm.className = "nm";
+      var a = document.createElement("a"); a.href = "#apt-" + x.id; a.textContent = x.a.name || "Senza nome";
+      a.addEventListener("click", function (ev) { ev.preventDefault(); var el = document.getElementById("apt-" + x.id); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); });
+      nm.appendChild(a);
+      var bar = document.createElement("div"); bar.className = "bar";
+      var span = document.createElement("span");
+      var span100 = hasNeg ? 50 : 100;
+      var wPct = Math.abs(s) / max * span100;
+      span.style.width = wPct + "%";
+      span.style.left = (s >= 0 ? zeroPct : zeroPct - wPct) + "%";
+      span.style.background = s >= 0 ? "var(--pro)" : "var(--con)";
+      bar.appendChild(span);
+      if (hasNeg) { var z = document.createElement("i"); z.className = "zero"; z.style.left = "50%"; bar.appendChild(z); }
+      var sc = document.createElement("span"); sc.className = "sc num " + (s >= 0 ? "pos-score" : "neg-score");
+      sc.textContent = (s > 0 ? "+" : "") + s;
+      li.append(pos, nm, bar, sc); ul.appendChild(li);
+    });
+    body.appendChild(ul);
+    var leg = document.createElement("p"); leg.className = "legend";
+    leg.innerHTML = "Peso: <b>1</b> poco importante · <b>3</b> importante · <b>5</b> decisivo";
+    body.appendChild(leg);
+  }
+
+  function refreshScores() {
+    var wins = winnerIds();
+    ordered().forEach(function (x) {
+      var card = document.getElementById("apt-" + x.id); if (!card) return;
+      var s = score(x.a);
+      var chip = $(".score-chip", card);
+      chip.classList.toggle("neg", s < 0);
+      $(".big", chip).textContent = (s > 0 ? "+" : "") + s;
+      $(".pro-sum", card).textContent = "+" + sum(x.a.pros);
+      $(".con-sum", card).textContent = "−" + sum(x.a.cons);
+      var isWin = wins.indexOf(x.id) >= 0 && ordered().length > 1;
+      card.classList.toggle("winner", isWin);
+      $(".badge-win", card).hidden = !isWin;
+      var d = $(".derived:not(.total-cost)", $(".facts", card));
+      var tc = $(".total-cost", card);
+      var num = function (v) { return parseFloat(String(v || "").replace(",", ".")) || 0; };
+      var rent = num(x.a.rent), costs = num(x.a.costs), size = num(x.a.size);
+      var total = rent + costs;
+      tc.textContent = total > 0 ? "Totale " + total.toFixed(0) + " €/mese" : "";
+      d.textContent = total > 0 && size > 0 ? "≈ " + (total / size).toFixed(2).replace(".", ",") + " €/m² (con spese)" : "";
+      var lk = $(".open-link", card); var u = safeUrl(x.a.url);
+      lk.hidden = !u; if (u) lk.href = u;
+    });
+    renderRanking();
+  }
+
+  /* ---------- cards ---------- */
+  function field(labelText, id, value, opts) {
+    opts = opts || {};
+    var f = document.createElement("div"); f.className = "field" + (opts.wide ? " wide" : "");
+    var l = document.createElement("label"); l.textContent = labelText; l.htmlFor = id;
+    var inp = document.createElement(opts.textarea ? "textarea" : "input");
+    inp.id = id;
+    if (!opts.textarea) inp.type = opts.type || "text";
+    if (opts.placeholder) inp.placeholder = opts.placeholder;
+    if (opts.inputmode) inp.inputMode = opts.inputmode;
+    inp.value = value || "";
+    f.append(l, inp);
+    return { wrap: f, input: inp };
+  }
+  function weightSelect(id, val) {
+    var s = document.createElement("select"); s.id = id; s.setAttribute("aria-label", "Peso");
+    for (var i = 1; i <= 5; i++) { var o = document.createElement("option"); o.value = i; o.textContent = i; s.appendChild(o); }
+    s.value = String(val || 1); return s;
+  }
+
+  function buildList(aptId, kind, col) {
+    var a = state[aptId];
+    var list = a[kind];
+    var box = document.createElement("div");
+    box.style.display = "flex"; box.style.flexDirection = "column"; box.style.gap = "6px";
+    if (!list.length) {
+      var e = document.createElement("div"); e.className = "empty-hint";
+      e.textContent = kind === "pros" ? "Nessun pro ancora." : "Nessun contro ancora.";
+      box.appendChild(e);
+    }
+    list.forEach(function (it) {
+      var row = document.createElement("div"); row.className = "item";
+      var t = document.createElement("input"); t.type = "text"; t.value = it.text; t.id = aptId + "-" + kind + "-" + it.id;
+      t.setAttribute("aria-label", kind === "pros" ? "Pro" : "Contro");
+      t.addEventListener("input", function () { it.text = t.value; scheduleSave(aptId); });
+      var w = weightSelect(aptId + "-" + kind + "-w-" + it.id, it.weight);
+      w.addEventListener("change", function () { it.weight = Number(w.value); refreshScores(); scheduleSave(aptId, 0); });
+      var del = document.createElement("button"); del.type = "button"; del.className = "btn-ghost"; del.textContent = "✕";
+      del.setAttribute("aria-label", "Rimuovi");
+      del.addEventListener("click", function () {
+        a[kind] = a[kind].filter(function (x) { return x !== it; });
+        rerenderCard(aptId); refreshScores(); scheduleSave(aptId, 0);
+      });
+      row.append(t, w, del); box.appendChild(row);
+    });
+    var add = document.createElement("form"); add.className = "add-item";
+    var ni = document.createElement("input"); ni.type = "text"; ni.id = aptId + "-" + kind + "-new";
+    ni.placeholder = kind === "pros" ? "Aggiungi un pro… (es. vicino alla U-Bahn)" : "Aggiungi un contro… (es. niente ascensore)";
+    var nw = weightSelect(aptId + "-" + kind + "-neww", 3);
+    var nb = document.createElement("button"); nb.type = "submit"; nb.className = "btn"; nb.textContent = "Aggiungi";
+    add.append(ni, nw, nb);
+    add.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var txt = ni.value.trim(); if (!txt) { ni.focus(); return; }
+      a[kind].push({ id: iid(), text: txt, weight: Number(nw.value) });
+      rerenderCard(aptId, aptId + "-" + kind + "-new"); refreshScores(); scheduleSave(aptId, 0);
+    });
+    col.append(box, add);
+  }
+
+  function buildCard(id) {
+    var a = state[id];
+    var card = document.createElement("article"); card.className = "card"; card.id = "apt-" + id;
+
+    var head = document.createElement("div"); head.className = "card-head";
+    var title = document.createElement("input"); title.className = "title-in"; title.id = id + "-name";
+    title.value = a.name; title.setAttribute("aria-label", "Nome appartamento");
+    title.addEventListener("input", function () { a.name = title.value; renderRanking(); scheduleSave(id); });
+    var badge = document.createElement("span"); badge.className = "badge-win"; badge.textContent = "In testa"; badge.hidden = true;
+    var chip = document.createElement("span"); chip.className = "score-chip";
+    chip.innerHTML = '<span class="big"></span><span>pt</span>';
+    head.append(title, badge, chip);
+
+    var facts = document.createElement("div"); facts.className = "facts";
+    var link = field("Link annuncio", id + "-url", a.url, { type: "url", placeholder: "https://www.willhaben.at/…", wide: true });
+    var lr = document.createElement("div"); lr.className = "link-row";
+    link.input.parentNode.removeChild(link.input); lr.appendChild(link.input);
+    var open = document.createElement("a"); open.className = "open-link"; open.target = "_blank"; open.rel = "noopener noreferrer"; open.textContent = "Apri ↗";
+    lr.appendChild(open); link.wrap.appendChild(lr);
+    link.input.addEventListener("input", function () { a.url = link.input.value; refreshScores(); scheduleSave(id); });
+
+    var dist = field("Bezirk / zona", id + "-district", a.district, { placeholder: "es. 7. Neubau" });
+    dist.input.addEventListener("input", function () { a.district = dist.input.value; scheduleSave(id); });
+    var rent = field("Affitto €/mese", id + "-rent", a.rent, { inputmode: "decimal", placeholder: "es. 950" });
+    rent.input.addEventListener("input", function () { a.rent = rent.input.value; refreshScores(); scheduleSave(id); });
+    var costs = field("Spese €/mese", id + "-costs", a.costs, { inputmode: "decimal", placeholder: "Betriebskosten, riscaldamento…" });
+    costs.input.addEventListener("input", function () { a.costs = costs.input.value; refreshScores(); scheduleSave(id); });
+    var tot = document.createElement("div"); tot.className = "derived num total-cost"; costs.wrap.appendChild(tot);
+    var size = field("Superficie m²", id + "-size", a.size, { inputmode: "decimal", placeholder: "es. 62" });
+    size.input.addEventListener("input", function () { a.size = size.input.value; refreshScores(); scheduleSave(id); });
+    var der = document.createElement("div"); der.className = "derived num"; size.wrap.appendChild(der);
+    var notes = field("Descrizione e note", id + "-notes", a.notes, { textarea: true, wide: true, placeholder: "Piano, Altbau/Neubau, cauzione (Kaution), provvigione, data disponibilità, impressioni dalla visita…" });
+    notes.input.addEventListener("input", function () { a.notes = notes.input.value; scheduleSave(id); });
+    facts.append(link.wrap, dist.wrap, rent.wrap, costs.wrap, size.wrap, notes.wrap);
+
+    var pc = document.createElement("div"); pc.className = "pc";
+    var pro = document.createElement("div"); pro.className = "pc-col pro";
+    pro.innerHTML = '<h3><span>Pro</span><span class="num pro-sum"></span></h3>';
+    var con = document.createElement("div"); con.className = "pc-col con";
+    con.innerHTML = '<h3><span>Contro</span><span class="num con-sum"></span></h3>';
+    buildList(id, "pros", pro); buildList(id, "cons", con);
+    pc.append(pro, con);
+
+    var foot = document.createElement("div"); foot.className = "card-foot";
+    if (confirming === id) {
+      var cf = document.createElement("div"); cf.className = "confirm";
+      var msg = document.createElement("span"); msg.textContent = "Eliminare “" + (a.name || "Senza nome") + "”? Non si può annullare.";
+      var yes = document.createElement("button"); yes.type = "button"; yes.className = "btn btn-danger"; yes.textContent = "Elimina";
+      var no = document.createElement("button"); no.type = "button"; no.className = "btn"; no.textContent = "Annulla";
+      yes.addEventListener("click", function () { confirming = null; delete state[id]; card.remove(); refreshScores(); clearTimeout(timers[id]); delete timers[id]; persist(id); });
+      no.addEventListener("click", function () { confirming = null; rerenderCard(id); });
+      cf.append(msg, yes, no); foot.appendChild(cf);
+    } else {
+      var spacer = document.createElement("span"); spacer.className = "derived";
+      spacer.textContent = a.pros.length + " pro · " + a.cons.length + " contro";
+      var del = document.createElement("button"); del.type = "button"; del.className = "btn-ghost"; del.textContent = "Elimina appartamento";
+      del.addEventListener("click", function () { confirming = id; rerenderCard(id); });
+      foot.append(spacer, del);
+    }
+
+    card.append(head, facts, pc, foot);
+    return card;
+  }
+
+  function rerenderCard(id, focusId) {
+    var old = document.getElementById("apt-" + id);
+    if (!state[id]) { if (old) old.remove(); return; }
+    var n = buildCard(id);
+    if (old) old.replaceWith(n); else $("#cards").appendChild(n);
+    if (focusId) { var f = document.getElementById(focusId); if (f) f.focus(); }
+  }
+
+  function renderAll() {
+    var wrap = $("#cards");
+    var list = ordered();
+    wrap.textContent = "";
+    if (!list.length) {
+      var e = document.createElement("div"); e.className = "empty-state";
+      var p = document.createElement("p"); p.style.margin = "0";
+      p.textContent = "Nessun appartamento ancora. Aggiungine uno con il link all'annuncio, poi elenca pro e contro.";
+      var b = document.createElement("button"); b.className = "btn btn-primary"; b.type = "button"; b.textContent = "+ Aggiungi il primo appartamento";
+      b.addEventListener("click", addApt);
+      e.append(p, b); wrap.appendChild(e);
+    } else {
+      list.forEach(function (x) { wrap.appendChild(buildCard(x.id)); });
+    }
+    refreshScores();
+  }
+
+  function addApt() {
+    var id = uid(); state[id] = blank();
+    var es = $(".empty-state"); if (es) es.remove();
+    rerenderCard(id, id + "-name");
+    var t = document.getElementById(id + "-name"); if (t) t.select();
+    refreshScores(); persist(id);
+    document.getElementById("apt-" + id).scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  $("#addApt").addEventListener("click", addApt);
+
+  /* ---------- boot ---------- */
+  function startLocal(reason) {
+    useLocal = true; lsLoad(); renderAll();
+    setStatus(reason || "Dati salvati solo su questo browser");
+  }
+
+  function focusedCard() {
+    var el = document.activeElement;
+    return el && el.closest ? el.closest(".card") : null;
+  }
+
+  /* Applica una modifica arrivata da un'altra persona */
+  function applyRemote(id, data) {
+    if (dirty[id]) return;
+    var fc = focusedCard();
+    if (data == null) {
+      if (!state[id]) return;
+      delete state[id];
+      var c = document.getElementById("apt-" + id); if (c) c.remove();
+      if (!Object.keys(state).length) renderAll(); else refreshScores();
+      return;
+    }
+    var fresh = norm(data);
+    if (state[id] && JSON.stringify(state[id]) === JSON.stringify(fresh)) return;
+    var isNew = !state[id];
+    state[id] = fresh;
+    if (isNew) { if (fc) { var es = $(".empty-state"); if (es) es.remove(); rerenderCard(id); refreshScores(); } else renderAll(); return; }
+    if (!(fc && fc.id === "apt-" + id)) rerenderCard(id);
+    refreshScores();
+  }
+
+  function loadAll(isFirst) {
+    return db.from(TABLE).select("id,data").then(function (res) {
+      if (res.error) throw res.error;
+      var seen = {};
+      res.data.forEach(function (r) { seen[r.id] = true; if (isFirst) state[r.id] = norm(r.data); else applyRemote(r.id, r.data); });
+      if (!isFirst) Object.keys(state).forEach(function (id) { if (!seen[id] && !dirty[id]) applyRemote(id, null); });
+      if (isFirst) renderAll();
+      setStatus("Sincronizzato");
+    });
+  }
+
+  function startDb() {
+    setStatus("Caricamento…");
+    var timer = setTimeout(function () { setStatus("Il database non risponde ancora…"); }, 10000);
+    loadAll(true).then(function () {
+      clearTimeout(timer);
+      db.channel("apartments-live")
+        .on("postgres_changes", { event: "*", schema: "public", table: TABLE }, function (p) {
+          if (p.eventType === "DELETE") applyRemote(p.old && p.old.id, null);
+          else if (p.new && p.new.id) applyRemote(p.new.id, p.new.data);
+        })
+        .subscribe();
+      /* Quando torni sulla pagina, riallinea i dati */
+      document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "visible") loadAll(false).catch(function () {});
+      });
+    }).catch(function () {
+      clearTimeout(timer);
+      setStatus("Impossibile leggere il database: ricarica la pagina.");
+    });
+  }
+
+  renderAll();
+  if (SUPABASE_URL && SUPABASE_KEY && window.supabase && window.supabase.createClient) {
+    db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    startDb();
+  } else {
+    $("#localBanner").hidden = false;
+    startLocal();
+  }
+})();
+</script>
+
+</body>
+</html>
