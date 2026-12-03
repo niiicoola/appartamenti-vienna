@@ -99,6 +99,8 @@ header.top { display: flex; flex-wrap: wrap; justify-content: space-between; ali
 .score-chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; white-space: nowrap; }
 .score-chip.neg { background: var(--con-soft); color: var(--con); }
 .score-chip .big { font-family: var(--f-mono); font-size: 1.15rem; }
+.visit-chip { font-size: 0.78rem; font-weight: 600; padding: 5px 10px; border-radius: 999px; align-self: center; white-space: nowrap; background: var(--bg); color: var(--muted); border: 1px dashed var(--line); }
+.visit-chip.done { background: var(--accent-soft); color: var(--accent); border: 1px solid transparent; }
 .badge-win { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; color: var(--gold); background: var(--gold-soft); padding: 4px 8px; border-radius: 6px; align-self: center; }
 
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
@@ -278,7 +280,7 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
   function sum(list) { return (list || []).reduce(function (s, x) { return s + (Number(x.weight) || 0); }, 0); }
   function score(a) { return sum(a.pros) - sum(a.cons); }
   function blank() {
-    return { name: "Nuovo appartamento", url: "", district: "", rent: "", costs: "", deposit: "", depositKeepPct: "", size: "", notes: "", pros: [], cons: [], createdAt: Date.now() };
+    return { name: "Nuovo appartamento", url: "", district: "", rent: "", costs: "", deposit: "", depositKeepPct: "", visitDate: "", size: "", notes: "", pros: [], cons: [], createdAt: Date.now() };
   }
   function norm(d) {
     var a = Object.assign(blank(), d || {});
@@ -397,6 +399,9 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
       var rent = toNum(x.a.rent), costs = toNum(x.a.costs), size = toNum(x.a.size);
       var total = rent + costs;
       tc.textContent = total > 0 ? "Totale " + eur.format(total) + "/mese" : "";
+      var vc = $(".visit-chip", card), vd = visitLabel(x.a.visitDate);
+      vc.textContent = vd ? "Visitato il " + vd : "Da visitare";
+      vc.classList.toggle("done", !!vd);
       var kept4 = depositKept(x.a, 4);
       $(".deposit-note", card).textContent = kept4 > 0 ? "Dopo 4 anni perdi " + eur.format(kept4) : "";
       d.textContent = total > 0 && size > 0 ? "≈ " + (total / size).toFixed(2).replace(".", ",") + " €/m² (con spese)" : "";
@@ -584,6 +589,12 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
     });
   }
 
+  /* "2026-12-12" → "12.12.2026" */
+  function visitLabel(v) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || ""));
+    return m ? m[3] + "." + m[2] + "." + m[1] : "";
+  }
+
   /* Caparra non restituita dopo `years` anni: % annua × anni, al massimo tutta la caparra */
   function depositKept(a, years) {
     var d = toNum(a.deposit), p = toNum(a.depositKeepPct);
@@ -668,9 +679,10 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
     title.value = a.name; title.setAttribute("aria-label", "Nome appartamento");
     title.addEventListener("input", function () { a.name = title.value; renderRanking(); scheduleSave(id); });
     var badge = document.createElement("span"); badge.className = "badge-win"; badge.textContent = "In testa"; badge.hidden = true;
+    var visitChip = document.createElement("span"); visitChip.className = "visit-chip";
     var chip = document.createElement("span"); chip.className = "score-chip";
     chip.innerHTML = '<span class="big"></span><span>pt</span>';
-    head.append(title, badge, chip);
+    head.append(title, badge, visitChip, chip);
 
     var facts = document.createElement("div"); facts.className = "facts";
     var link = field("Link annuncio", id + "-url", a.url, { type: "url", placeholder: "https://www.willhaben.at/…", wide: true });
@@ -692,12 +704,14 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
     var keep = field("Trattenuta caparra % / anno", id + "-keep", a.depositKeepPct, { inputmode: "decimal", placeholder: "0 se resa tutta, es. 1" });
     keep.input.addEventListener("input", function () { a.depositKeepPct = keep.input.value; refreshScores(); scheduleSave(id); });
     var keepNote = document.createElement("div"); keepNote.className = "derived num deposit-note"; keep.wrap.appendChild(keepNote);
+    var visit = field("Data visita", id + "-visit", a.visitDate, { type: "date" });
+    visit.input.addEventListener("change", function () { a.visitDate = visit.input.value; refreshScores(); scheduleSave(id, 0); });
     var size = field("Superficie m²", id + "-size", a.size, { inputmode: "decimal", placeholder: "es. 62" });
     size.input.addEventListener("input", function () { a.size = size.input.value; refreshScores(); scheduleSave(id); });
     var der = document.createElement("div"); der.className = "derived num"; size.wrap.appendChild(der);
     var notes = field("Descrizione e note", id + "-notes", a.notes, { textarea: true, wide: true, placeholder: "Piano, Altbau/Neubau, cauzione (Kaution), provvigione, data disponibilità, impressioni dalla visita…" });
     notes.input.addEventListener("input", function () { a.notes = notes.input.value; scheduleSave(id); });
-    facts.append(link.wrap, dist.wrap, rent.wrap, costs.wrap, size.wrap, dep.wrap, keep.wrap, notes.wrap);
+    facts.append(link.wrap, dist.wrap, visit.wrap, rent.wrap, costs.wrap, size.wrap, dep.wrap, keep.wrap, notes.wrap);
 
     var pc = document.createElement("div"); pc.className = "pc";
     var pro = document.createElement("div"); pro.className = "pc-col pro";
