@@ -8,6 +8,7 @@ create table if not exists public.apartments (
 
 -- Accesso con la chiave pubblica: chiunque abbia il link può leggere e modificare.
 alter table public.apartments enable row level security;
+grant select, insert, update, delete on public.apartments to anon;
 
 drop policy if exists "lettura pubblica" on public.apartments;
 drop policy if exists "inserimento pubblico" on public.apartments;
