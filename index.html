@@ -154,6 +154,17 @@ table.cost tr.cheapest td { background: var(--pro-soft); }
 table.cost tr.cheapest td:first-child { background: var(--pro-soft); }
 table.cost td.missing { color: var(--muted); }
 .cheap-tag { font-size: 0.7rem; font-weight: 700; color: var(--pro); text-transform: uppercase; letter-spacing: 0.06em; margin-left: 6px; }
+/* Risparmi */
+.savings { background: var(--pro-soft); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.savings-lead { margin: 0; font-size: 1rem; }
+.savings-lead b { font-family: var(--f-display); }
+.savings-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.save-tile { background: var(--surface); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.save-tile .vs { font-size: 0.8rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.save-tile .amt { font-family: var(--f-mono); font-variant-numeric: tabular-nums; font-size: 1.6rem; font-weight: 600; color: var(--pro); line-height: 1.2; }
+.save-tile .per { font-size: 0.8rem; color: var(--muted); }
+.save-tile .sub { font-size: 0.82rem; color: var(--fg); font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+
 /* Caratteristiche */
 table.feat { border-collapse: collapse; font-size: 0.9rem; min-width: 100%; }
 table.feat th, table.feat td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
@@ -205,6 +216,10 @@ table.feat tr.sect td:first-child { background: var(--bg); }
       <label class="years-ctl" for="yearsX">Confronta anche su
         <input id="yearsX" type="number" min="1" max="50" step="1" value="3" inputmode="numeric"> anni
       </label>
+    </div>
+    <div class="savings" id="savings" hidden>
+      <p class="savings-lead" id="savingsLead"></p>
+      <div class="savings-grid" id="savingsGrid"></div>
     </div>
     <div class="table-scroll">
       <table class="cost">
@@ -560,6 +575,7 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
       tr0.appendChild(td0); tb.appendChild(tr0); return;
     }
     var cheapest = priced.length > 1 ? priced[0].total4 : null;
+    renderSavings(priced, X);
     function cell(tr, text, cls) {
       var td = document.createElement("td"); td.className = "num" + (cls ? " " + cls : ""); td.textContent = text; tr.appendChild(td);
     }
@@ -590,6 +606,31 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
         cell(tr, eur.format(r.month * m + kept + r.once), "tot");
       });
       tb.appendChild(tr);
+    });
+  }
+
+  /* Quanto si risparmia scegliendo il più economico rispetto a ciascuno degli altri */
+  function periodTotal(r, yrs) { return r.month * yrs * 12 + depositKept(r.a, yrs) + r.once; }
+  function renderSavings(priced, X) {
+    var box = $("#savings"), grid = $("#savingsGrid"), lead = $("#savingsLead");
+    if (priced.length < 2) { box.hidden = true; return; }
+    box.hidden = false; grid.textContent = ""; lead.textContent = "";
+    var best = priced[0], worst = priced[priced.length - 1];
+    var s4max = worst.total4 - best.total4;
+    lead.append("Scegliendo ");
+    var b = document.createElement("b"); b.textContent = best.name; lead.appendChild(b);
+    lead.append(" risparmi fino a ");
+    var b2 = document.createElement("b"); b2.textContent = eur.format(s4max); lead.appendChild(b2);
+    lead.append(" in 4 anni rispetto agli altri appartamenti.");
+    var xLabel = X + (X === 1 ? " anno" : " anni");
+    priced.slice(1).forEach(function (r) {
+      var t = document.createElement("div"); t.className = "save-tile";
+      var vs = document.createElement("span"); vs.className = "vs"; vs.textContent = "rispetto a " + r.name; vs.title = r.name;
+      var amt = document.createElement("span"); amt.className = "amt"; amt.textContent = eur.format(r.total4 - best.total4);
+      var per = document.createElement("span"); per.className = "per"; per.textContent = "risparmiati in 4 anni";
+      var sub = document.createElement("span"); sub.className = "sub";
+      sub.textContent = eur.format(periodTotal(r, X) - periodTotal(best, X)) + " in " + xLabel + " · " + eur.format(r.month - best.month) + "/mese";
+      t.append(vs, amt, per, sub); grid.appendChild(t);
     });
   }
 
