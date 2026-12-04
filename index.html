@@ -141,7 +141,7 @@ header.top { display: flex; flex-wrap: wrap; justify-content: space-between; ali
 .years-ctl { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--muted); }
 .years-ctl input { width: 4.5em; font: inherit; font-family: var(--f-mono); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; text-align: right; }
 .table-scroll { overflow-x: auto; }
-table.cost { width: 100%; border-collapse: collapse; font-size: 0.9rem; min-width: 1100px; }
+table.cost { width: 100%; border-collapse: collapse; font-size: 0.9rem; min-width: 1320px; }
 table.cost th, table.cost td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
 table.cost th:first-child, table.cost td:first-child { text-align: left; position: sticky; left: 0; background: var(--surface); }
 table.cost td:first-child { max-width: 220px; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
@@ -200,7 +200,7 @@ table.feat tr.sect td:first-child { background: var(--bg); }
     <div class="costs-head">
       <div>
         <h2 id="costTitle">Quanto costa davvero</h2>
-        <p class="lede" style="margin-top:4px">Affitto, spese e caparra non restituita, al mese e sul periodo. Ordinati dal più economico al più caro sui 4 anni. La caparra resa non è un costo.</p>
+        <p class="lede" style="margin-top:4px">Affitto, spese, caparra non restituita e costi una tantum, al mese e sul periodo. Ordinati dal più economico al più caro sui 4 anni. La caparra resa non è un costo.</p>
       </div>
       <label class="years-ctl" for="yearsX">Confronta anche su
         <input id="yearsX" type="number" min="1" max="50" step="1" value="3" inputmode="numeric"> anni
@@ -212,16 +212,16 @@ table.feat tr.sect td:first-child { background: var(--bg); }
           <tr class="group">
             <th></th>
             <th colspan="3" class="grp-start">Al mese</th>
-            <th colspan="2" class="grp-start">Caparra</th>
-            <th colspan="4" class="grp-start">In 4 anni</th>
-            <th colspan="4" class="grp-start" id="yearsXHead">In 3 anni</th>
+            <th colspan="3" class="grp-start">All'ingresso</th>
+            <th colspan="5" class="grp-start">In 4 anni</th>
+            <th colspan="5" class="grp-start" id="yearsXHead">In 3 anni</th>
           </tr>
           <tr>
             <th>Appartamento</th>
             <th class="grp-start">Affitto</th><th>Spese</th><th>Totale</th>
-            <th class="grp-start">Da versare</th><th>Trattenuta</th>
-            <th class="grp-start">Affitto</th><th>Spese</th><th title="Parte della caparra che non ti viene restituita">Caparra persa</th><th>Totale</th>
-            <th class="grp-start">Affitto</th><th>Spese</th><th title="Parte della caparra che non ti viene restituita">Caparra persa</th><th>Totale</th>
+            <th class="grp-start">Caparra</th><th>Trattenuta</th><th title="Spese da pagare una volta sola: cucina, contratto, mobili…">Una tantum</th>
+            <th class="grp-start">Affitto</th><th>Spese</th><th title="Parte della caparra che non ti viene restituita">Caparra persa</th><th>Una tantum</th><th>Totale</th>
+            <th class="grp-start">Affitto</th><th>Spese</th><th title="Parte della caparra che non ti viene restituita">Caparra persa</th><th>Una tantum</th><th>Totale</th>
           </tr>
         </thead>
         <tbody id="costBody"></tbody>
@@ -280,7 +280,7 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
   function sum(list) { return (list || []).reduce(function (s, x) { return s + (Number(x.weight) || 0); }, 0); }
   function score(a) { return sum(a.pros) - sum(a.cons); }
   function blank() {
-    return { name: "Nuovo appartamento", url: "", district: "", rent: "", costs: "", deposit: "", depositKeepPct: "", visitDate: "", size: "", notes: "", pros: [], cons: [], createdAt: Date.now() };
+    return { name: "Nuovo appartamento", url: "", district: "", rent: "", costs: "", deposit: "", depositKeepPct: "", oneOff: "", oneOffNote: "", visitDate: "", size: "", notes: "", pros: [], cons: [], createdAt: Date.now() };
   }
   function norm(d) {
     var a = Object.assign(blank(), d || {});
@@ -548,14 +548,15 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
       return {
         a: x.a, name: x.a.name || "Senza nome", rent: r, costs: s, month: r + s,
         deposit: toNum(x.a.deposit), pct: toNum(x.a.depositKeepPct),
-        total4: (r + s) * 48 + depositKept(x.a, 4)
+        once: toNum(x.a.oneOff), onceNote: x.a.oneOffNote || "",
+        total4: (r + s) * 48 + depositKept(x.a, 4) + toNum(x.a.oneOff)
       };
     });
     var priced = rows.filter(function (r) { return r.rent > 0; }).sort(function (a, b) { return a.total4 - b.total4; });
     var unpriced = rows.filter(function (r) { return !(r.rent > 0); });
     if (!rows.length) {
       var tr0 = document.createElement("tr"); var td0 = document.createElement("td");
-      td0.colSpan = 14; td0.className = "missing"; td0.textContent = "Inserisci l'affitto di un appartamento per vedere i costi.";
+      td0.colSpan = 17; td0.className = "missing"; td0.textContent = "Inserisci l'affitto di un appartamento per vedere i costi.";
       tr0.appendChild(td0); tb.appendChild(tr0); return;
     }
     var cheapest = priced.length > 1 ? priced[0].total4 : null;
@@ -576,14 +577,17 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
       /* caparra */
       if (r.deposit > 0) cell(tr, eur.format(r.deposit), "grp-start"); else dash("grp-start");
       if (r.deposit > 0) cell(tr, r.pct > 0 ? String(r.pct).replace(".", ",") + "% / anno" : "resa tutta"); else dash();
+      if (r.once > 0) { cell(tr, eur.format(r.once)); if (r.onceNote) tr.lastChild.title = r.onceNote; } else dash();
       /* periodi */
       [4, X].forEach(function (yrs) {
-        if (!ok) { dash("grp-start"); dash(); dash(); dash(); return; }
+        if (!ok) { dash("grp-start"); dash(); dash(); dash(); dash(); return; }
         var m = yrs * 12, kept = depositKept(r.a, yrs);
         cell(tr, eur.format(r.rent * m), "grp-start");
         cell(tr, eur.format(r.costs * m));
         cell(tr, kept > 0 ? eur.format(kept) : "—", kept > 0 ? "" : "missing");
-        cell(tr, eur.format(r.month * m + kept), "tot");
+        cell(tr, r.once > 0 ? eur.format(r.once) : "—", r.once > 0 ? "" : "missing");
+        if (r.once > 0 && r.onceNote) tr.lastChild.title = r.onceNote;
+        cell(tr, eur.format(r.month * m + kept + r.once), "tot");
       });
       tb.appendChild(tr);
     });
@@ -704,6 +708,10 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
     var keep = field("Trattenuta caparra % / anno", id + "-keep", a.depositKeepPct, { inputmode: "decimal", placeholder: "0 se resa tutta, es. 1" });
     keep.input.addEventListener("input", function () { a.depositKeepPct = keep.input.value; refreshScores(); scheduleSave(id); });
     var keepNote = document.createElement("div"); keepNote.className = "derived num deposit-note"; keep.wrap.appendChild(keepNote);
+    var once = field("Costi una tantum €", id + "-oneoff", a.oneOff, { inputmode: "decimal", placeholder: "es. 3.000" });
+    once.input.addEventListener("input", function () { a.oneOff = once.input.value; refreshScores(); scheduleSave(id); });
+    var onceNote = field("Una tantum: per cosa", id + "-oneoffnote", a.oneOffNote, { placeholder: "cucina, spese contratto, mobili…" });
+    onceNote.input.addEventListener("input", function () { a.oneOffNote = onceNote.input.value; renderCosts(); scheduleSave(id); });
     var visit = field("Data visita", id + "-visit", a.visitDate, { type: "date" });
     visit.input.addEventListener("change", function () { a.visitDate = visit.input.value; refreshScores(); scheduleSave(id, 0); });
     var size = field("Superficie m²", id + "-size", a.size, { inputmode: "decimal", placeholder: "es. 62" });
@@ -711,7 +719,7 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
     var der = document.createElement("div"); der.className = "derived num"; size.wrap.appendChild(der);
     var notes = field("Descrizione e note", id + "-notes", a.notes, { textarea: true, wide: true, placeholder: "Piano, Altbau/Neubau, cauzione (Kaution), provvigione, data disponibilità, impressioni dalla visita…" });
     notes.input.addEventListener("input", function () { a.notes = notes.input.value; scheduleSave(id); });
-    facts.append(link.wrap, dist.wrap, visit.wrap, rent.wrap, costs.wrap, size.wrap, dep.wrap, keep.wrap, notes.wrap);
+    facts.append(link.wrap, dist.wrap, visit.wrap, rent.wrap, costs.wrap, size.wrap, dep.wrap, keep.wrap, once.wrap, onceNote.wrap, notes.wrap);
 
     var pc = document.createElement("div"); pc.className = "pc";
     var pro = document.createElement("div"); pro.className = "pc-col pro";
