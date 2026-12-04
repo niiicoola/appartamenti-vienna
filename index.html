@@ -182,6 +182,12 @@ table.feat tr.sect td:first-child { background: var(--bg); }
 .fedit { display: flex; flex-direction: column; gap: 4px; }
 .fedit select, .fedit input { font: inherit; font-size: 0.85rem; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; width: 100%; }
 .feat-legend { font-size: 0.85rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+table.cost.commute { min-width: 720px; }
+.ubar { display: flex; align-items: center; gap: 10px; min-width: 200px; }
+.ubar .track { flex: 1; height: 10px; background: var(--bg); border-radius: 5px; overflow: hidden; }
+.ubar .fill { display: block; height: 100%; background: var(--accent); border-radius: 5px; }
+.ubar .v { font-family: var(--f-mono); font-variant-numeric: tabular-nums; font-weight: 600; min-width: 4.5em; text-align: right; }
+table.cost td.worse { color: var(--con); }
 .local-banner { background: var(--gold-soft); color: var(--fg); border-radius: 10px; padding: 10px 14px; font-size: 0.9rem; }
 </style>
 </head>
@@ -244,6 +250,33 @@ table.feat tr.sect td:first-child { background: var(--bg); }
     </div>
   </section>
 
+  <section class="costs" aria-labelledby="uniTitle">
+    <div class="costs-head">
+      <div>
+        <h2 id="uniTitle">Tempo per andare all'università</h2>
+        <p class="lede" style="margin-top:4px">Dal più vicino al più lontano. Il tempo si inserisce in ogni scheda, solo andata, porta a porta.</p>
+      </div>
+      <label class="years-ctl" for="uniDays">Giorni a settimana
+        <input id="uniDays" type="number" min="1" max="7" step="1" value="5" inputmode="numeric">
+      </label>
+    </div>
+    <div class="table-scroll">
+      <table class="cost commute">
+        <thead>
+          <tr>
+            <th>Appartamento</th>
+            <th class="grp-start" style="text-align:left">Solo andata</th>
+            <th>Andata e ritorno</th>
+            <th>A settimana</th>
+            <th title="40 settimane di lezioni ed esami">In un anno accademico</th>
+            <th class="grp-start">In più del più vicino</th>
+          </tr>
+        </thead>
+        <tbody id="uniBody"></tbody>
+      </table>
+    </div>
+  </section>
+
   <section class="costs" aria-labelledby="featTitle">
     <div class="costs-head">
       <div>
@@ -295,7 +328,7 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
   function sum(list) { return (list || []).reduce(function (s, x) { return s + (Number(x.weight) || 0); }, 0); }
   function score(a) { return sum(a.pros) - sum(a.cons); }
   function blank() {
-    return { name: "Nuovo appartamento", url: "", district: "", rent: "", costs: "", deposit: "", depositKeepPct: "", oneOff: "", oneOffNote: "", visitDate: "", size: "", notes: "", pros: [], cons: [], createdAt: Date.now() };
+    return { name: "Nuovo appartamento", url: "", district: "", rent: "", costs: "", deposit: "", depositKeepPct: "", oneOff: "", oneOffNote: "", visitDate: "", uniMin: "", size: "", notes: "", pros: [], cons: [], createdAt: Date.now() };
   }
   function norm(d) {
     var a = Object.assign(blank(), d || {});
@@ -425,8 +458,71 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
     });
     renderRanking();
     renderCosts();
+    renderCommute();
     renderFeatures();
   }
+
+  /* ---------- tempo all'università ---------- */
+  var DAYS_KEY = "confronto-appartamenti-giorni-uni";
+  var ACADEMIC_WEEKS = 40;
+  function uniDays() { var n = parseInt($("#uniDays").value, 10); return n >= 1 && n <= 7 ? n : 5; }
+  /* minuti → "1 h 25 min" */
+  function hm(min) {
+    min = Math.round(min);
+    var h = Math.floor(min / 60), m = min % 60;
+    if (!h) return m + " min";
+    return h + " h" + (m ? " " + m + " min" : "");
+  }
+  function renderCommute() {
+    var tb = $("#uniBody"); tb.textContent = "";
+    var days = uniDays();
+    var rows = ordered().map(function (x) { return { name: x.a.name || "Senza nome", min: toNum(x.a.uniMin) }; });
+    var known = rows.filter(function (r) { return r.min > 0; }).sort(function (a, b) { return a.min - b.min; });
+    var unknown = rows.filter(function (r) { return !(r.min > 0); });
+    if (!rows.length || !known.length) {
+      var tr0 = document.createElement("tr"); var td0 = document.createElement("td");
+      td0.colSpan = 6; td0.className = "missing";
+      td0.textContent = rows.length ? "Inserisci i minuti all'università nelle schede degli appartamenti per confrontarli." : "Aggiungi un appartamento per confrontare i tempi.";
+      tr0.appendChild(td0); tb.appendChild(tr0);
+      if (!unknown.length) return;
+    }
+    var best = known.length ? known[0].min : 0;
+    var max = known.length ? known[known.length - 1].min : 1;
+    known.concat(unknown).forEach(function (r) {
+      var tr = document.createElement("tr");
+      var ok = r.min > 0;
+      if (ok && known.length > 1 && r.min === best) tr.className = "cheapest";
+      var tdN = document.createElement("td"); tdN.textContent = r.name; tdN.title = r.name;
+      if (tr.className) { var tag = document.createElement("span"); tag.className = "cheap-tag"; tag.textContent = "più vicino"; tdN.appendChild(tag); }
+      tr.appendChild(tdN);
+      var tdB = document.createElement("td"); tdB.className = "grp-start";
+      if (ok) {
+        var bar = document.createElement("div"); bar.className = "ubar";
+        var track = document.createElement("span"); track.className = "track";
+        var fill = document.createElement("span"); fill.className = "fill"; fill.style.width = (r.min / max * 100) + "%";
+        track.appendChild(fill);
+        var v = document.createElement("span"); v.className = "v"; v.textContent = hm(r.min);
+        bar.append(track, v); tdB.appendChild(bar);
+      } else { tdB.className += " missing"; tdB.textContent = "— da inserire"; tdB.style.textAlign = "left"; }
+      tr.appendChild(tdB);
+      var vals = ok ? [hm(r.min * 2), hm(r.min * 2 * days), hm(r.min * 2 * days * ACADEMIC_WEEKS)] : ["—", "—", "—"];
+      vals.forEach(function (t) { var td = document.createElement("td"); td.className = "num" + (ok ? "" : " missing"); td.textContent = t; tr.appendChild(td); });
+      var tdD = document.createElement("td"); tdD.className = "num grp-start";
+      if (!ok) { tdD.className += " missing"; tdD.textContent = "—"; }
+      else if (r.min === best) { tdD.className += " missing"; tdD.textContent = "—"; }
+      else { tdD.className += " worse"; tdD.textContent = "+" + hm((r.min - best) * 2) + "/giorno · +" + hm((r.min - best) * 2 * days * ACADEMIC_WEEKS) + "/anno"; }
+      tr.appendChild(tdD);
+      tb.appendChild(tr);
+    });
+  }
+  (function initDays() {
+    var inp = $("#uniDays");
+    try { var saved = localStorage.getItem(DAYS_KEY); if (saved) inp.value = saved; } catch (e) {}
+    inp.addEventListener("input", function () {
+      renderCommute();
+      try { localStorage.setItem(DAYS_KEY, String(uniDays())); } catch (e) {}
+    });
+  })();
 
   /* ---------- caratteristiche ---------- */
   var FEATURES = [
@@ -753,6 +849,8 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
     once.input.addEventListener("input", function () { a.oneOff = once.input.value; refreshScores(); scheduleSave(id); });
     var onceNote = field("Una tantum: per cosa", id + "-oneoffnote", a.oneOffNote, { placeholder: "cucina, spese contratto, mobili…" });
     onceNote.input.addEventListener("input", function () { a.oneOffNote = onceNote.input.value; renderCosts(); scheduleSave(id); });
+    var uni = field("Minuti all'università", id + "-uni", a.uniMin, { inputmode: "numeric", placeholder: "solo andata, es. 25" });
+    uni.input.addEventListener("input", function () { a.uniMin = uni.input.value; renderCommute(); scheduleSave(id); });
     var visit = field("Data visita", id + "-visit", a.visitDate, { type: "date" });
     visit.input.addEventListener("change", function () { a.visitDate = visit.input.value; refreshScores(); scheduleSave(id, 0); });
     var size = field("Superficie m²", id + "-size", a.size, { inputmode: "decimal", placeholder: "es. 62" });
@@ -760,7 +858,7 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
     var der = document.createElement("div"); der.className = "derived num"; size.wrap.appendChild(der);
     var notes = field("Descrizione e note", id + "-notes", a.notes, { textarea: true, wide: true, placeholder: "Piano, Altbau/Neubau, cauzione (Kaution), provvigione, data disponibilità, impressioni dalla visita…" });
     notes.input.addEventListener("input", function () { a.notes = notes.input.value; scheduleSave(id); });
-    facts.append(link.wrap, dist.wrap, visit.wrap, rent.wrap, costs.wrap, size.wrap, dep.wrap, keep.wrap, once.wrap, onceNote.wrap, notes.wrap);
+    facts.append(link.wrap, dist.wrap, uni.wrap, visit.wrap, rent.wrap, costs.wrap, size.wrap, dep.wrap, keep.wrap, once.wrap, onceNote.wrap, notes.wrap);
 
     var pc = document.createElement("div"); pc.className = "pc";
     var pro = document.createElement("div"); pro.className = "pc-col pro";
