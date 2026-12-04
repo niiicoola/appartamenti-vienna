@@ -128,6 +128,13 @@ header.top { display: flex; flex-wrap: wrap; justify-content: space-between; ali
 .add-item input { flex: 1; min-width: 0; font: inherit; color: var(--fg); background: var(--surface); border: 1px dashed var(--line); border-radius: 7px; padding: 7px 9px; }
 .empty-hint { font-size: 0.85rem; color: var(--muted); }
 
+.card.is-discarded { opacity: 0.85; border-style: dashed; }
+.discard-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; background: var(--con-soft); border-radius: 10px; padding: 10px 12px; }
+.discard-banner label { font-weight: 600; color: var(--con); }
+.discard-banner input { flex: 1 1 220px; min-width: 0; font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; }
+.discarded-box { background: var(--surface); border: 1px dashed var(--line); border-radius: 14px; padding: 14px 18px; }
+.discarded-box summary { cursor: pointer; font-family: var(--f-display); font-weight: 700; font-size: 1.05rem; color: var(--muted); }
+.discarded-box[open] summary { margin-bottom: 16px; }
 .card-foot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
 .confirm { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 0.9rem; }
 
@@ -296,6 +303,11 @@ table.cost td.worse { color: var(--con); }
   </section>
 
   <section class="cards" id="cards" aria-label="Appartamenti"></section>
+
+  <details class="discarded-box" id="discardedBox" hidden>
+    <summary>Appartamenti scartati (<span id="discardedCount">0</span>) – esclusi da classifica e tabelle, dati conservati</summary>
+    <div class="cards" id="discardedCards"></div>
+  </details>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
@@ -328,7 +340,7 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
   function sum(list) { return (list || []).reduce(function (s, x) { return s + (Number(x.weight) || 0); }, 0); }
   function score(a) { return sum(a.pros) - sum(a.cons); }
   function blank() {
-    return { name: "Nuovo appartamento", url: "", district: "", rent: "", costs: "", deposit: "", depositKeepPct: "", oneOff: "", oneOffNote: "", visitDate: "", uniMin: "", size: "", notes: "", pros: [], cons: [], createdAt: Date.now() };
+    return { name: "Nuovo appartamento", url: "", district: "", rent: "", costs: "", deposit: "", depositKeepPct: "", oneOff: "", oneOffNote: "", visitDate: "", uniMin: "", discarded: false, discardReason: "", size: "", notes: "", pros: [], cons: [], createdAt: Date.now() };
   }
   function norm(d) {
     var a = Object.assign(blank(), d || {});
@@ -341,8 +353,10 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
     return Object.keys(state).map(function (id) { return { id: id, a: state[id] }; })
       .sort(function (x, y) { return (x.a.createdAt || 0) - (y.a.createdAt || 0); });
   }
+  /* Appartamenti ancora in gara: quelli scartati restano salvati ma escono dai confronti */
+  function active() { return ordered().filter(function (x) { return !x.a.discarded; }); }
   function ranked() {
-    return ordered().sort(function (x, y) { return score(y.a) - score(x.a); });
+    return active().sort(function (x, y) { return score(y.a) - score(x.a); });
   }
   function winnerIds() {
     var r = ranked(); if (!r.length) return [];
@@ -439,7 +453,7 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
       $(".big", chip).textContent = (s > 0 ? "+" : "") + s;
       $(".pro-sum", card).textContent = "+" + sum(x.a.pros);
       $(".con-sum", card).textContent = "−" + sum(x.a.cons);
-      var isWin = wins.indexOf(x.id) >= 0 && ordered().length > 1;
+      var isWin = wins.indexOf(x.id) >= 0 && active().length > 1;
       card.classList.toggle("winner", isWin);
       $(".badge-win", card).hidden = !isWin;
       var d = $(".derived:not(.total-cost)", $(".facts", card));
@@ -476,7 +490,7 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
   function renderCommute() {
     var tb = $("#uniBody"); tb.textContent = "";
     var days = uniDays();
-    var rows = ordered().map(function (x) { return { name: x.a.name || "Senza nome", min: toNum(x.a.uniMin) }; });
+    var rows = active().map(function (x) { return { name: x.a.name || "Senza nome", min: toNum(x.a.uniMin) }; });
     var known = rows.filter(function (r) { return r.min > 0; }).sort(function (a, b) { return a.min - b.min; });
     var unknown = rows.filter(function (r) { return !(r.min > 0); });
     if (!rows.length || !known.length) {
@@ -570,7 +584,7 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
     var table = $("#featTable");
     if (featEdit && table.contains(document.activeElement)) return;
     table.textContent = "";
-    var apts = ordered();
+    var apts = active();
     if (!apts.length) {
       var tr0 = document.createElement("tr"); var td0 = document.createElement("td");
       td0.className = "empty-hint"; td0.textContent = "Aggiungi un appartamento per confrontarne le caratteristiche.";
@@ -654,7 +668,7 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
     var X = yearsX();
     $("#yearsXHead").textContent = "In " + X + (X === 1 ? " anno" : " anni");
     var tb = $("#costBody"); tb.textContent = "";
-    var rows = ordered().map(function (x) {
+    var rows = active().map(function (x) {
       var r = toNum(x.a.rent), s = toNum(x.a.costs);
       return {
         a: x.a, name: x.a.name || "Senza nome", rent: r, costs: s, month: r + s,
@@ -882,9 +896,30 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
       spacer.textContent = a.pros.length + " pro · " + a.cons.length + " contro";
       var del = document.createElement("button"); del.type = "button"; del.className = "btn-ghost"; del.textContent = "Elimina appartamento";
       del.addEventListener("click", function () { confirming = id; rerenderCard(id); });
-      foot.append(spacer, del);
+      var actions = document.createElement("div"); actions.style.display = "flex"; actions.style.gap = "6px"; actions.style.flexWrap = "wrap";
+      if (a.discarded) {
+        var rest = document.createElement("button"); rest.type = "button"; rest.className = "btn btn-primary"; rest.textContent = "Ripristina nel confronto";
+        rest.addEventListener("click", function () { a.discarded = false; scheduleSave(id, 0); renderAll(); });
+        actions.append(rest, del);
+      } else {
+        var disc = document.createElement("button"); disc.type = "button"; disc.className = "btn"; disc.textContent = "Scarta";
+        disc.title = "Toglie l'appartamento da classifica e tabelle, senza cancellare i dati";
+        disc.addEventListener("click", function () { a.discarded = true; scheduleSave(id, 0); renderAll(); var c = document.getElementById(id + "-reason"); if (c) { $("#discardedBox").open = true; c.focus(); } });
+        actions.append(disc, del);
+      }
+      foot.append(spacer, actions);
     }
 
+    if (a.discarded) {
+      card.classList.add("is-discarded");
+      var ban = document.createElement("div"); ban.className = "discard-banner";
+      var lab = document.createElement("label"); lab.htmlFor = id + "-reason"; lab.textContent = "Scartato. Motivo:";
+      var rin = document.createElement("input"); rin.type = "text"; rin.id = id + "-reason"; rin.value = a.discardReason || "";
+      rin.placeholder = "es. troppo lontano, preso da altri, troppo caro…";
+      rin.addEventListener("input", function () { a.discardReason = rin.value; scheduleSave(id); });
+      ban.append(lab, rin);
+      card.append(ban);
+    }
     card.append(head, facts, pc, foot);
     return card;
   }
@@ -893,24 +928,31 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
     var old = document.getElementById("apt-" + id);
     if (!state[id]) { if (old) old.remove(); return; }
     var n = buildCard(id);
-    if (old) old.replaceWith(n); else $("#cards").appendChild(n);
+    var target = state[id].discarded ? $("#discardedCards") : $("#cards");
+    if (old && old.parentNode === target) old.replaceWith(n);
+    else { if (old) old.remove(); target.appendChild(n); }
     if (focusId) { var f = document.getElementById(focusId); if (f) f.focus(); }
   }
 
   function renderAll() {
-    var wrap = $("#cards");
-    var list = ordered();
-    wrap.textContent = "";
+    var wrap = $("#cards"), dwrap = $("#discardedCards");
+    var list = active(), gone = ordered().filter(function (x) { return x.a.discarded; });
+    wrap.textContent = ""; dwrap.textContent = "";
     if (!list.length) {
       var e = document.createElement("div"); e.className = "empty-state";
       var p = document.createElement("p"); p.style.margin = "0";
-      p.textContent = "Nessun appartamento ancora. Aggiungine uno con il link all'annuncio, poi elenca pro e contro.";
-      var b = document.createElement("button"); b.className = "btn btn-primary"; b.type = "button"; b.textContent = "+ Aggiungi il primo appartamento";
+      p.textContent = gone.length
+        ? "Tutti gli appartamenti sono scartati. Ripristinane uno qui sotto o aggiungine uno nuovo."
+        : "Nessun appartamento ancora. Aggiungine uno con il link all'annuncio, poi elenca pro e contro.";
+      var b = document.createElement("button"); b.className = "btn btn-primary"; b.type = "button"; b.textContent = gone.length ? "+ Aggiungi appartamento" : "+ Aggiungi il primo appartamento";
       b.addEventListener("click", addApt);
       e.append(p, b); wrap.appendChild(e);
     } else {
       list.forEach(function (x) { wrap.appendChild(buildCard(x.id)); });
     }
+    gone.forEach(function (x) { dwrap.appendChild(buildCard(x.id)); });
+    $("#discardedBox").hidden = !gone.length;
+    $("#discardedCount").textContent = gone.length;
     refreshScores();
   }
 
@@ -949,7 +991,9 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
     var fresh = norm(data);
     if (state[id] && JSON.stringify(state[id]) === JSON.stringify(fresh)) return;
     var isNew = !state[id];
+    var moved = !isNew && !!state[id].discarded !== !!fresh.discarded;
     state[id] = fresh;
+    if (moved) { renderAll(); return; }
     if (isNew) { if (fc) { var es = $(".empty-state"); if (es) es.remove(); rerenderCard(id); refreshScores(); } else renderAll(); return; }
     if (!(fc && fc.id === "apt-" + id)) rerenderCard(id);
     refreshScores();
