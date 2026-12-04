@@ -22,6 +22,7 @@
   --con-soft: #fbe6e4;
   --gold: #a66a00;
   --gold-soft: #fff1d1;
+  --c1: #0d6b66; --c2: #5552c9; --c3: #b8730a; --c4: #c2417a;
   --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
   --f-body: "Inter", system-ui, -apple-system, sans-serif;
   --f-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
@@ -30,13 +31,13 @@
   :root:not([data-theme="light"]) {
     --bg: #0f1717; --surface: #172222; --fg: #e4eeed; --muted: #93a7a6; --line: #2b3b3a;
     --accent: #4fc2b8; --accent-soft: #173936; --pro: #5fcf86; --pro-soft: #163222;
-    --con: #f07a72; --con-soft: #3a1c1a; --gold: #f0b74a; --gold-soft: #3a2c10; color-scheme: dark;
+    --con: #f07a72; --con-soft: #3a1c1a; --gold: #f0b74a; --gold-soft: #3a2c10; --c1: #4fc2b8; --c2: #8f8cf2; --c3: #f0b74a; --c4: #f07aa8; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #0f1717; --surface: #172222; --fg: #e4eeed; --muted: #93a7a6; --line: #2b3b3a;
   --accent: #4fc2b8; --accent-soft: #173936; --pro: #5fcf86; --pro-soft: #163222;
-  --con: #f07a72; --con-soft: #3a1c1a; --gold: #f0b74a; --gold-soft: #3a2c10; color-scheme: dark;
+  --con: #f07a72; --con-soft: #3a1c1a; --gold: #f0b74a; --gold-soft: #3a2c10; --c1: #4fc2b8; --c2: #8f8cf2; --c3: #f0b74a; --c4: #f07aa8; color-scheme: dark;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -196,6 +197,27 @@ table.cost.commute { min-width: 720px; }
 .ubar .v { font-family: var(--f-mono); font-variant-numeric: tabular-nums; font-weight: 600; min-width: 4.5em; text-align: right; }
 table.cost td.worse { color: var(--con); }
 .local-banner { background: var(--gold-soft); color: var(--fg); border-radius: 10px; padding: 10px 14px; font-size: 0.9rem; }
+/* Scelta */
+.choice-weights { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 18px; }
+.wctl { display: flex; flex-direction: column; gap: 4px; font-size: 0.88rem; }
+.wctl .wl { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.wctl .wn { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.wctl .wv { font-family: var(--f-mono); color: var(--muted); font-size: 0.8rem; }
+.wctl input[type=range] { width: 100%; }
+.sw { width: 12px; height: 12px; border-radius: 3px; flex: none; display: inline-block; }
+.crows { display: flex; flex-direction: column; gap: 14px; }
+.crow { display: grid; grid-template-columns: minmax(120px, 220px) 1fr 3.5em; gap: 4px 12px; align-items: center; }
+.crow .cn { font-weight: 500; overflow-wrap: anywhere; font-size: 0.92rem; }
+.crow .ctrack { height: 22px; background: var(--bg); border-radius: 6px; display: flex; overflow: hidden; }
+.crow .ctrack span { display: block; height: 100%; }
+.crow .ctrack span + span { box-shadow: inset 2px 0 0 var(--surface); }
+.crow .cs { font-family: var(--f-mono); font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
+.crow .cd { grid-column: 2 / 4; font-size: 0.8rem; color: var(--muted); font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.crow .cd .miss { color: var(--con); }
+.crow.best .cn::after { content: "migliore per voi"; display: block; font-size: 0.68rem; font-weight: 700; color: var(--pro); text-transform: uppercase; letter-spacing: 0.06em; }
+.crow.best .ctrack { outline: 2px solid var(--pro); outline-offset: 2px; }
+@media (max-width: 560px) { .crow { grid-template-columns: 1fr 3.5em; } .crow .cn { grid-column: 1 / 3; } .crow .cd { grid-column: 1 / 3; } }
+@media (prefers-reduced-motion: no-preference) { .crow .ctrack span { transition: width .25s ease; } }
 </style>
 </head>
 <body>
@@ -218,6 +240,15 @@ table.cost td.worse { color: var(--con); }
   <section class="ranking" id="ranking" aria-labelledby="rankTitle">
     <h2 id="rankTitle">Classifica</h2>
     <div id="rankBody"><p class="empty-hint">La classifica appare qui appena aggiungi un appartamento.</p></div>
+  </section>
+
+  <section class="costs" aria-labelledby="choiceTitle">
+    <div>
+      <h2 id="choiceTitle">Quale scegliere</h2>
+      <p class="lede" style="margin-top:4px">Ogni criterio vale da 0 a 100: il migliore su quel criterio prende 100, gli altri in proporzione. Con i cursori decidete quanto conta ciascuno (0 = non conta). La barra più lunga è l'appartamento che risponde meglio alle vostre priorità; i colori mostrano da dove arriva il punteggio. I pesi restano salvati solo su questo dispositivo.</p>
+    </div>
+    <div class="choice-weights" id="choiceWeights"></div>
+    <div class="crows" id="choiceBody"></div>
   </section>
 
   <section class="costs" aria-labelledby="costTitle">
@@ -340,7 +371,7 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
   function sum(list) { return (list || []).reduce(function (s, x) { return s + (Number(x.weight) || 0); }, 0); }
   function score(a) { return sum(a.pros) - sum(a.cons); }
   function blank() {
-    return { name: "Nuovo appartamento", url: "", district: "", rent: "", costs: "", deposit: "", depositKeepPct: "", oneOff: "", oneOffNote: "", visitDate: "", uniMin: "", discarded: false, discardReason: "", size: "", notes: "", pros: [], cons: [], createdAt: Date.now() };
+    return { name: "Nuovo appartamento", url: "", district: "", rent: "", costs: "", deposit: "", depositKeepPct: "", oneOff: "", oneOffNote: "", visitDate: "", uniMin: "", cozy: "", discarded: false, discardReason: "", size: "", notes: "", pros: [], cons: [], createdAt: Date.now() };
   }
   function norm(d) {
     var a = Object.assign(blank(), d || {});
@@ -471,6 +502,7 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
       lk.hidden = !u; if (u) lk.href = u;
     });
     renderRanking();
+    renderChoice();
     renderCosts();
     renderCommute();
     renderFeatures();
@@ -765,6 +797,101 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
     });
   })();
 
+  /* ---------- grafico per scegliere ---------- */
+  var WEIGHTS_KEY = "confronto-pesi";
+  var CRITERIA = [
+    { k: "long", label: "Spesa in 4 anni", color: "var(--c1)", low: true },
+    { k: "init", label: "Costo iniziale", color: "var(--c2)", low: true },
+    { k: "uni", label: "Vicino all'università", color: "var(--c3)", low: true },
+    { k: "cozy", label: "Accogliente", color: "var(--c4)", low: false }
+  ];
+  var weights = { long: 3, init: 3, uni: 3, cozy: 3 };
+  try { var ws = JSON.parse(localStorage.getItem(WEIGHTS_KEY) || "{}"); CRITERIA.forEach(function (c) { var v = parseInt(ws[c.k], 10); if (v >= 0 && v <= 5) weights[c.k] = v; }); } catch (e) {}
+  var WEIGHT_WORDS = ["non conta", "pochissimo", "poco", "abbastanza", "molto", "moltissimo"];
+  (function initWeights() {
+    var box = $("#choiceWeights");
+    CRITERIA.forEach(function (c) {
+      var w = document.createElement("div"); w.className = "wctl";
+      var top = document.createElement("div"); top.className = "wl";
+      var nm = document.createElement("label"); nm.className = "wn"; nm.htmlFor = "w-" + c.k;
+      var sw = document.createElement("span"); sw.className = "sw"; sw.style.background = c.color;
+      nm.append(sw, c.label);
+      var val = document.createElement("span"); val.className = "wv";
+      var r = document.createElement("input"); r.type = "range"; r.min = "0"; r.max = "5"; r.step = "1"; r.id = "w-" + c.k; r.value = String(weights[c.k]);
+      function lbl() { val.textContent = weights[c.k] + " · " + WEIGHT_WORDS[weights[c.k]]; r.setAttribute("aria-valuetext", WEIGHT_WORDS[weights[c.k]]); }
+      lbl();
+      r.addEventListener("input", function () {
+        weights[c.k] = parseInt(r.value, 10) || 0; lbl(); renderChoice();
+        try { localStorage.setItem(WEIGHTS_KEY, JSON.stringify(weights)); } catch (e) {}
+      });
+      top.append(nm, val); w.append(top, r); box.appendChild(w);
+    });
+  })();
+  function renderChoice() {
+    var body = $("#choiceBody"); body.textContent = "";
+    var rows = active().map(function (x) {
+      var a = x.a, rent = toNum(a.rent), month = rent + toNum(a.costs), once = toNum(a.oneOff);
+      var cz = parseInt(a.cozy, 10), um = toNum(a.uniMin);
+      return {
+        name: a.name || "Senza nome",
+        raw: {
+          long: rent > 0 ? month * 48 + depositKept(a, 4) + once : null,
+          init: rent > 0 ? toNum(a.deposit) + once + month : null,
+          uni: um > 0 ? um : null,
+          cozy: cz >= 1 && cz <= 5 ? cz : null
+        }
+      };
+    });
+    if (!rows.length) {
+      var p = document.createElement("p"); p.className = "empty-hint"; p.textContent = "Il grafico appare qui appena aggiungi un appartamento."; body.appendChild(p); return;
+    }
+    var wsum = CRITERIA.reduce(function (t, c) { return t + weights[c.k]; }, 0);
+    var mins = {};
+    CRITERIA.forEach(function (c) {
+      var vals = rows.map(function (r) { return r.raw[c.k]; }).filter(function (v) { return v !== null; });
+      mins[c.k] = vals.length ? Math.min.apply(null, vals) : null;
+    });
+    rows.forEach(function (r) {
+      r.parts = {}; r.total = 0;
+      CRITERIA.forEach(function (c) {
+        var v = r.raw[c.k], sc = 0;
+        if (v !== null) sc = c.low ? (v > 0 ? mins[c.k] / v * 100 : 100) : v / 5 * 100;
+        var part = wsum > 0 ? weights[c.k] * sc / wsum : 0;
+        r.parts[c.k] = { score: sc, part: part }; r.total += part;
+      });
+    });
+    rows.sort(function (a, b) { return b.total - a.total; });
+    var showBest = rows.length > 1 && wsum > 0 && rows[0].total > rows[1].total;
+    function rawText(c, v) {
+      if (c.k === "uni") return v + " min";
+      if (c.k === "cozy") return "accogliente " + v + "/5";
+      return (c.k === "long" ? "4 anni " : "ingresso ") + eur.format(v);
+    }
+    var MISSING = { long: "affitto mancante", init: "affitto mancante", uni: "minuti mancanti", cozy: "voto accogliente mancante" };
+    rows.forEach(function (r, i) {
+      var row = document.createElement("div"); row.className = "crow" + (showBest && i === 0 ? " best" : "");
+      var n = document.createElement("div"); n.className = "cn"; n.textContent = r.name;
+      var tr = document.createElement("div"); tr.className = "ctrack"; tr.setAttribute("role", "img");
+      var sc = document.createElement("div"); sc.className = "cs"; sc.textContent = Math.round(r.total);
+      var d = document.createElement("div"); d.className = "cd";
+      var aria = [];
+      CRITERIA.forEach(function (c, j) {
+        var pt = r.parts[c.k], v = r.raw[c.k];
+        if (pt.part > 0) {
+          var seg = document.createElement("span"); seg.style.width = pt.part + "%"; seg.style.background = c.color;
+          seg.title = c.label + ": " + (v !== null ? rawText(c, v) : "—") + " → " + Math.round(pt.score) + "/100";
+          tr.appendChild(seg);
+        }
+        if (j) d.append(" · ");
+        if (v !== null) d.append(rawText(c, v));
+        else { var m = document.createElement("span"); m.className = "miss"; m.textContent = MISSING[c.k]; d.appendChild(m); }
+        aria.push(c.label + " " + Math.round(pt.score) + " su 100");
+      });
+      tr.setAttribute("aria-label", "Punteggio " + Math.round(r.total) + " su 100. " + aria.join(", "));
+      row.append(n, tr, sc, d); body.appendChild(row);
+    });
+  }
+
   /* ---------- cards ---------- */
   function field(labelText, id, value, opts) {
     opts = opts || {};
@@ -863,6 +990,15 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
     once.input.addEventListener("input", function () { a.oneOff = once.input.value; refreshScores(); scheduleSave(id); });
     var onceNote = field("Una tantum: per cosa", id + "-oneoffnote", a.oneOffNote, { placeholder: "cucina, spese contratto, mobili…" });
     onceNote.input.addEventListener("input", function () { a.oneOffNote = onceNote.input.value; renderCosts(); scheduleSave(id); });
+    var cozyF = document.createElement("div"); cozyF.className = "field";
+    var cozyL = document.createElement("label"); cozyL.htmlFor = id + "-cozy"; cozyL.textContent = "Quanto è accogliente";
+    var cozyS = document.createElement("select"); cozyS.id = id + "-cozy";
+    [["", "non ancora votato"], ["1", "1 – per niente"], ["2", "2 – poco"], ["3", "3 – abbastanza"], ["4", "4 – molto"], ["5", "5 – moltissimo"]].forEach(function (o) {
+      var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; cozyS.appendChild(op);
+    });
+    cozyS.value = String(a.cozy || "");
+    cozyS.addEventListener("change", function () { a.cozy = cozyS.value; refreshScores(); scheduleSave(id, 0); });
+    cozyF.append(cozyL, cozyS);
     var uni = field("Minuti all'università", id + "-uni", a.uniMin, { inputmode: "numeric", placeholder: "solo andata, es. 25" });
     uni.input.addEventListener("input", function () { a.uniMin = uni.input.value; renderCommute(); scheduleSave(id); });
     var visit = field("Data visita", id + "-visit", a.visitDate, { type: "date" });
@@ -872,7 +1008,7 @@ var SUPABASE_KEY = "sb_publishable_-TV5C1vJqdlywfnDRXj4vg_n5Y-Zzaw";
     var der = document.createElement("div"); der.className = "derived num"; size.wrap.appendChild(der);
     var notes = field("Descrizione e note", id + "-notes", a.notes, { textarea: true, wide: true, placeholder: "Piano, Altbau/Neubau, cauzione (Kaution), provvigione, data disponibilità, impressioni dalla visita…" });
     notes.input.addEventListener("input", function () { a.notes = notes.input.value; scheduleSave(id); });
-    facts.append(link.wrap, dist.wrap, uni.wrap, visit.wrap, rent.wrap, costs.wrap, size.wrap, dep.wrap, keep.wrap, once.wrap, onceNote.wrap, notes.wrap);
+    facts.append(link.wrap, dist.wrap, uni.wrap, cozyF, visit.wrap, rent.wrap, costs.wrap, size.wrap, dep.wrap, keep.wrap, once.wrap, onceNote.wrap, notes.wrap);
 
     var pc = document.createElement("div"); pc.className = "pc";
     var pro = document.createElement("div"); pro.className = "pc-col pro";
